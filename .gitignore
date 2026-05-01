@@ -1,0 +1,48 @@
+# Build outputs
+**/bin/
+**/obj/
+**/out/
+
+# Visual Studio / VS Code
+.vs/
+.vscode/
+*.user
+*.suo
+*.userosscache
+*.sln.docstates
+
+# JetBrains / Rider
+.idea/
+*.sln.iml
+
+# .NET / ASP.NET Core
+TestResults/
+*.log
+*.nupkg
+project.lock.json
+artifacts/
+
+# EF Core
+Migrations/*ModelSnapshot.cs
+
+# Secrets and local config
+appsettings.Local.json
+*.local.json
+secrets.json
+
+# Python simulator
+python-simulator/.venv/
+python-simulator/venv/
+python-simulator/__pycache__/
+python-simulator/**/*.pyc
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Docker / compose local state
+docker-compose.override.yml
+*.pid
