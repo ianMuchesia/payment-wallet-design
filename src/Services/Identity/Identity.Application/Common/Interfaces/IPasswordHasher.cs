@@ -1,6 +1,6 @@
 using Shared.Kernel;
 
-namespace Identity.Application.Abstractions;
+namespace Identity.Application.Common.Interfaces;
 
 public interface IPasswordHasher
 {

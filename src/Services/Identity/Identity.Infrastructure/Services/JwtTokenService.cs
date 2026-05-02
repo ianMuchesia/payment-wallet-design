@@ -2,8 +2,9 @@ using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Security.Cryptography;
 using System.Text;
-using Identity.Application.Abstractions;
+using Identity.Application.Common.Interfaces;
 using Identity.Application.Contracts;
+using Identity.Domain;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Configuration;
 using Microsoft.Extensions.Options;
@@ -20,7 +21,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> jwtOptions) : ITokenSer
     {
         if (user is null)
         {
-            return Result<string>.Failure("User is required.");
+            return Result<string>.Failure(DomainErrors.Validation.UserRequired);
         }
 
         var signingKeyResult = BuildSigningKey();
@@ -73,7 +74,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> jwtOptions) : ITokenSer
         var expiresUnix = tokenResult.Value.Payload.Expiration;
         if (!expiresUnix.HasValue)
         {
-            return Result<DateTime>.Failure("JWT expiry claim is missing.");
+            return Result<DateTime>.Failure(DomainErrors.Token.AccessTokenExpiryMissing);
         }
 
         var expiresAt = DateTimeOffset.FromUnixTimeSeconds(expiresUnix.Value).UtcDateTime;
@@ -91,23 +92,40 @@ public sealed class JwtTokenService(IOptions<JwtOptions> jwtOptions) : ITokenSer
         var jti = tokenResult.Value.Claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Jti)?.Value;
         if (string.IsNullOrWhiteSpace(jti))
         {
-            return Result<string>.Failure("JWT jti claim is missing.");
+            return Result<string>.Failure(DomainErrors.Token.AccessTokenJtiMissing);
         }
 
         return Result<string>.Success(jti);
+    }
+
+    public Result<string> GetAccessTokenEmail(string accessToken)
+    {
+        var tokenResult = ReadJwtToken(accessToken);
+        if (tokenResult.IsFailure)
+        {
+            return Result<string>.Failure(tokenResult.Error);
+        }
+
+        var email = tokenResult.Value.Claims.FirstOrDefault(x => x.Type == JwtRegisteredClaimNames.Email)?.Value;
+        if (string.IsNullOrWhiteSpace(email))
+        {
+            return Result<string>.Failure(DomainErrors.Token.AccessTokenEmailMissing);
+        }
+
+        return Result<string>.Success(email);
     }
 
     private Result<SymmetricSecurityKey> BuildSigningKey()
     {
         if (string.IsNullOrWhiteSpace(_jwtOptions.SigningKey))
         {
-            return Result<SymmetricSecurityKey>.Failure("JWT signing key is not configured.");
+            return Result<SymmetricSecurityKey>.Failure(DomainErrors.Configuration.JwtSigningKeyMissing);
         }
 
         var keyBytes = Encoding.UTF8.GetBytes(_jwtOptions.SigningKey);
         if (keyBytes.Length < 32)
         {
-            return Result<SymmetricSecurityKey>.Failure("JWT signing key must be at least 32 bytes.");
+            return Result<SymmetricSecurityKey>.Failure(DomainErrors.Configuration.JwtSigningKeyTooShort);
         }
 
         return Result<SymmetricSecurityKey>.Success(new SymmetricSecurityKey(keyBytes));
@@ -117,7 +135,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> jwtOptions) : ITokenSer
     {
         if (string.IsNullOrWhiteSpace(accessToken))
         {
-            return Result<JwtSecurityToken>.Failure("Access token is required.");
+            return Result<JwtSecurityToken>.Failure(DomainErrors.Token.AccessTokenRequired);
         }
 
         var tokenValue = accessToken.Trim();
@@ -130,7 +148,7 @@ public sealed class JwtTokenService(IOptions<JwtOptions> jwtOptions) : ITokenSer
         var handler = new JwtSecurityTokenHandler();
         if (!handler.CanReadToken(tokenValue))
         {
-            return Result<JwtSecurityToken>.Failure("Access token is invalid.");
+            return Result<JwtSecurityToken>.Failure(DomainErrors.Token.AccessTokenInvalid);
         }
 
         var token = handler.ReadJwtToken(tokenValue);

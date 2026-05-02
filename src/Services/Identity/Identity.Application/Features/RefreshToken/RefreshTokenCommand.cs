@@ -4,5 +4,5 @@ using Shared.Kernel;
 
 namespace Identity.Application.Features.RefreshToken;
 
-public sealed record RefreshTokenCommand(string RefreshToken)
+public sealed record RefreshTokenCommand(string Token, string RefreshToken)
     : IRequest<Result<AuthTokens>>;

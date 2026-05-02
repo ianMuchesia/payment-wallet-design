@@ -1,5 +1,6 @@
-using Identity.Application.Abstractions;
+using Identity.Application.Common.Interfaces;
 using Identity.Application.Contracts;
+using Identity.Domain;
 using MediatR;
 using Shared.Kernel;
 
@@ -10,9 +11,25 @@ public sealed class RefreshTokenCommandHandler(IIdentityDbContext dbContext, ITo
 {
     public async Task<Result<AuthTokens>> Handle(RefreshTokenCommand request, CancellationToken cancellationToken)
     {
+        if (string.IsNullOrWhiteSpace(request.Token))
+        {
+            return Result<AuthTokens>.Failure(DomainErrors.Token.AccessTokenRequired);
+        }
+
         if (string.IsNullOrWhiteSpace(request.RefreshToken))
         {
-            return Result<AuthTokens>.Failure("Refresh token is required.");
+            return Result<AuthTokens>.Failure(DomainErrors.RefreshToken.TokenRequired);
+        }
+
+        var accessTokenExpiryResult = tokenService.GetAccessTokenExpiryUtc(request.Token);
+        if (accessTokenExpiryResult.IsFailure)
+        {
+            return Result<AuthTokens>.Failure(accessTokenExpiryResult.Error);
+        }
+
+        if (accessTokenExpiryResult.Value <= DateTime.UtcNow)
+        {
+            return Result<AuthTokens>.Failure(DomainErrors.Token.AccessTokenExpired);
         }
 
         var userResult = await dbContext.GetUserByRefreshTokenAsync(request.RefreshToken, cancellationToken);
@@ -23,26 +40,36 @@ public sealed class RefreshTokenCommandHandler(IIdentityDbContext dbContext, ITo
 
         if (userResult.Value is null)
         {
-            return Result<AuthTokens>.Failure("Refresh token is invalid.");
+            return Result<AuthTokens>.Failure(DomainErrors.RefreshToken.Invalid);
         }
 
         var user = userResult.Value;
+        var accessTokenEmailResult = tokenService.GetAccessTokenEmail(request.Token);
+        if (accessTokenEmailResult.IsFailure)
+        {
+            return Result<AuthTokens>.Failure(accessTokenEmailResult.Error);
+        }
+
+        if (!string.Equals(user.Email, accessTokenEmailResult.Value, StringComparison.OrdinalIgnoreCase))
+        {
+            return Result<AuthTokens>.Failure(DomainErrors.Token.AccessTokenMismatch);
+        }
         var currentRefreshToken = user.RefreshTokens.FirstOrDefault(x =>
             x.Token.Equals(request.RefreshToken, StringComparison.Ordinal));
 
         if (currentRefreshToken is null)
         {
-            return Result<AuthTokens>.Failure("Refresh token is invalid.");
+            return Result<AuthTokens>.Failure(DomainErrors.RefreshToken.Invalid);
         }
 
         if (currentRefreshToken.IsRevoked)
         {
-            return Result<AuthTokens>.Failure("Refresh token has been revoked.");
+            return Result<AuthTokens>.Failure(DomainErrors.RefreshToken.Revoked);
         }
 
         if (currentRefreshToken.Expiry <= DateTime.UtcNow)
         {
-            return Result<AuthTokens>.Failure("Refresh token has expired.");
+            return Result<AuthTokens>.Failure(DomainErrors.RefreshToken.Expired);
         }
 
         var revokeResult = currentRefreshToken.Revoke();

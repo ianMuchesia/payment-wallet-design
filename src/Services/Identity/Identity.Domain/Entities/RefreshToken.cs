@@ -24,12 +24,12 @@ public sealed class RefreshToken : BaseEntity
     {
         if (string.IsNullOrWhiteSpace(token))
         {
-            return Result<RefreshToken>.Failure("Refresh token is required.");
+            return Result<RefreshToken>.Failure(DomainErrors.RefreshToken.TokenRequired);
         }
 
         if (expiry <= DateTime.UtcNow)
         {
-            return Result<RefreshToken>.Failure("Refresh token expiry must be in the future.");
+            return Result<RefreshToken>.Failure(DomainErrors.RefreshToken.ExpiryInPast);
         }
 
         return Result<RefreshToken>.Success(new RefreshToken(Guid.NewGuid(), token.Trim(), expiry));
@@ -39,7 +39,7 @@ public sealed class RefreshToken : BaseEntity
     {
         if (IsRevoked)
         {
-            return Result.Failure("Refresh token is already revoked.");
+            return Result.Failure(DomainErrors.RefreshToken.AlreadyRevoked);
         }
 
         IsRevoked = true;

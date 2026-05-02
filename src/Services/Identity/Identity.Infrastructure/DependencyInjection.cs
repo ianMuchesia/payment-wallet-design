@@ -1,17 +1,17 @@
-using Identity.Application.Abstractions;
+using Identity.Application.Common.Interfaces;
 using Identity.Infrastructure.Configuration;
 using Identity.Infrastructure.Persistence;
 using Identity.Infrastructure.Services;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
-using StackExchange.Redis;
+using Shared.Infrastructure.Redis;
 
 namespace Identity.Infrastructure;
 
 public static class DependencyInjection
 {
-    public static IServiceCollection AddIdentityInfrastructure(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddInfrastructure(this IServiceCollection services, IConfiguration configuration)
     {
         var identityConnectionString = configuration.GetConnectionString("IdentityDb");
         if (string.IsNullOrWhiteSpace(identityConnectionString))
@@ -30,14 +30,20 @@ public static class DependencyInjection
         services.AddScoped<IIdentityDbContext>(sp => sp.GetRequiredService<IdentityDbContext>());
         services.AddScoped<IPasswordHasher, BcryptPasswordHasher>();
         services.AddScoped<ITokenService, JwtTokenService>();
-        services.AddScoped<IBitcoinCache, RedisBitcoinCache>();
+        services.AddScoped<RedisCacheService>();
+        services.AddScoped<IBlacklistCache, RedisBlacklistCache>();
 
-        services.AddSingleton<IConnectionMultiplexer>(_ =>
+        var redisOptions = configuration.GetSection(RedisOptions.SectionName).Get<RedisOptions>();
+        if (redisOptions is null || string.IsNullOrWhiteSpace(redisOptions.ConnectionString))
         {
-            var redisOptions = configuration.GetSection(RedisOptions.SectionName).Get<RedisOptions>() ?? new RedisOptions();
-            return ConnectionMultiplexer.Connect(redisOptions.ConnectionString);
-        });
+            throw new InvalidOperationException("Redis connection string is not configured.");
+        }
+
+        services.AddRedisConnection(redisOptions.ConnectionString);
 
         return services;
     }
+
+    public static IServiceCollection AddIdentityInfrastructure(this IServiceCollection services, IConfiguration configuration)
+        => services.AddInfrastructure(configuration);
 }

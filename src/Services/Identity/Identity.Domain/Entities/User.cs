@@ -33,22 +33,22 @@ public sealed class User : BaseEntity
     {
         if (string.IsNullOrWhiteSpace(email))
         {
-            return Result<User>.Failure("Email is required.");
+            return Result<User>.Failure(DomainErrors.User.EmailRequired);
         }
 
         if (!email.Contains('@'))
         {
-            return Result<User>.Failure("Email format is invalid.");
+            return Result<User>.Failure(DomainErrors.User.EmailInvalidFormat);
         }
 
         if (string.IsNullOrWhiteSpace(phoneNumber))
         {
-            return Result<User>.Failure("Phone number is required.");
+            return Result<User>.Failure(DomainErrors.User.PhoneRequired);
         }
 
         if (password is null)
         {
-            return Result<User>.Failure("Password is required.");
+            return Result<User>.Failure(DomainErrors.User.PasswordRequired);
         }
 
         var user = new User(Guid.NewGuid(), email.Trim(), phoneNumber.Trim(), password);
@@ -61,12 +61,12 @@ public sealed class User : BaseEntity
     {
         if (!IsActive)
         {
-            return Result.Failure("Cannot issue refresh tokens for an inactive user.");
+            return Result.Failure(DomainErrors.User.InactiveRefreshToken);
         }
 
         if (_refreshTokens.Any(x => !x.IsRevoked && x.Token.Equals(token, StringComparison.Ordinal)))
         {
-            return Result.Failure("A matching active refresh token already exists.");
+            return Result.Failure(DomainErrors.User.RefreshTokenAlreadyExists);
         }
 
         var refreshTokenResult = RefreshToken.Create(token, expiry);
@@ -83,7 +83,7 @@ public sealed class User : BaseEntity
     {
         if (!IsActive)
         {
-            return Result.Failure("Inactive user cannot log in.");
+            return Result.Failure(DomainErrors.User.InactiveLogin);
         }
 
         AddDomainEvent(new UserLoggedIn(Id, DateTime.UtcNow));

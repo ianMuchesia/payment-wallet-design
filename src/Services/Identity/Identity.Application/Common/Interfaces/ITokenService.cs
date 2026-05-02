@@ -2,7 +2,7 @@ using Identity.Application.Contracts;
 using Identity.Domain.Entities;
 using Shared.Kernel;
 
-namespace Identity.Application.Abstractions;
+namespace Identity.Application.Common.Interfaces;
 
 public interface ITokenService
 {
@@ -10,4 +10,5 @@ public interface ITokenService
     Result<RefreshTokenPayload> GenerateRefreshToken();
     Result<DateTime> GetAccessTokenExpiryUtc(string accessToken);
     Result<string> GetAccessTokenJti(string accessToken);
+    Result<string> GetAccessTokenEmail(string accessToken);
 }

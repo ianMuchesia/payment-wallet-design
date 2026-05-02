@@ -1,4 +1,5 @@
-using Identity.Application.Abstractions;
+using Identity.Application.Common.Interfaces;
+using Identity.Domain;
 using Identity.Domain.Entities;
 using Identity.Domain.ValueObjects;
 using MediatR;
@@ -19,7 +20,7 @@ public sealed class RegisterUserCommandHandler(IIdentityDbContext dbContext, IPa
 
         if (existsResult.Value)
         {
-            return Result<Guid>.Failure("A user with this email already exists.");
+            return Result<Guid>.Failure(DomainErrors.User.DuplicateEmail);
         }
 
         var hashedPasswordResult = passwordHasher.Hash(request.Password);
@@ -34,7 +35,7 @@ public sealed class RegisterUserCommandHandler(IIdentityDbContext dbContext, IPa
             return Result<Guid>.Failure(passwordResult.Error);
         }
 
-        var userResult = User.Register(request.Email, request.PhoneNumber, passwordResult.Value);
+        var userResult = User.Register(request.Email, request.Phone, passwordResult.Value);
         if (userResult.IsFailure)
         {
             return Result<Guid>.Failure(userResult.Error);

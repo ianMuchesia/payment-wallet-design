@@ -1,5 +1,6 @@
 using BCrypt.Net;
-using Identity.Application.Abstractions;
+using Identity.Application.Common.Interfaces;
+using Identity.Domain;
 using Shared.Kernel;
 
 namespace Identity.Infrastructure.Services;
@@ -10,7 +11,7 @@ public sealed class BcryptPasswordHasher : IPasswordHasher
     {
         if (string.IsNullOrWhiteSpace(rawPassword))
         {
-            return Result<string>.Failure("Password is required.");
+            return Result<string>.Failure(DomainErrors.Password.RawRequired);
         }
 
         var hash = BCrypt.Net.BCrypt.HashPassword(rawPassword);
@@ -21,12 +22,12 @@ public sealed class BcryptPasswordHasher : IPasswordHasher
     {
         if (string.IsNullOrWhiteSpace(rawPassword))
         {
-            return Result<bool>.Failure("Password is required.");
+            return Result<bool>.Failure(DomainErrors.Password.RawRequired);
         }
 
         if (string.IsNullOrWhiteSpace(hashedPassword))
         {
-            return Result<bool>.Failure("Password hash is required.");
+            return Result<bool>.Failure(DomainErrors.Password.HashRequired);
         }
 
         var matches = BCrypt.Net.BCrypt.Verify(rawPassword, hashedPassword);

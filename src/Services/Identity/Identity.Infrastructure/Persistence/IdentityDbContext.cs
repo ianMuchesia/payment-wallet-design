@@ -1,4 +1,5 @@
-using Identity.Application.Abstractions;
+using Identity.Application.Common.Interfaces;
+using Identity.Domain;
 using Identity.Domain.Entities;
 using Identity.Infrastructure.Persistence.Configurations;
 using Microsoft.EntityFrameworkCore;
@@ -24,7 +25,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     {
         if (string.IsNullOrWhiteSpace(email))
         {
-            return Result<bool>.Failure("Email is required.");
+            return Result<bool>.Failure(DomainErrors.Validation.EmailRequired);
         }
 
         var normalizedEmail = email.Trim();
@@ -36,7 +37,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     {
         if (string.IsNullOrWhiteSpace(email))
         {
-            return Result<User?>.Failure("Email is required.");
+            return Result<User?>.Failure(DomainErrors.Validation.EmailRequired);
         }
 
         var normalizedEmail = email.Trim();
@@ -51,7 +52,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     {
         if (string.IsNullOrWhiteSpace(refreshToken))
         {
-            return Result<User?>.Failure("Refresh token is required.");
+            return Result<User?>.Failure(DomainErrors.Validation.RefreshTokenRequired);
         }
 
         var token = refreshToken.Trim();
@@ -67,7 +68,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     {
         if (user is null)
         {
-            return Task.FromResult(Result.Failure("User is required."));
+            return Task.FromResult(Result.Failure(DomainErrors.Validation.UserRequired));
         }
 
         Users.Add(user);
@@ -78,7 +79,7 @@ public sealed class IdentityDbContext(DbContextOptions<IdentityDbContext> option
     {
         if (user is null)
         {
-            return Task.FromResult(Result.Failure("User is required."));
+            return Task.FromResult(Result.Failure(DomainErrors.Validation.UserRequired));
         }
 
         Users.Update(user);

@@ -1,13 +1,26 @@
+using Identity.API.Contracts;
+using Identity.API.Utilities;
+using Identity.Application;
+using Identity.Application.Features.Login;
+using Identity.Application.Features.Logout;
+using Identity.Application.Features.RefreshToken;
 using Identity.Application.Features.RegisterUser;
 using Identity.Infrastructure;
+using MediatR;
+using Serilog;
 
 var builder = WebApplication.CreateBuilder(args);
 
-// Add services to the container.
-// Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
+builder.Host.UseSerilog((context, services, configuration) =>
+{
+    configuration.ReadFrom.Configuration(context.Configuration)
+        .ReadFrom.Services(services);
+});
+
 builder.Services.AddOpenApi();
-builder.Services.AddMediatR(cfg => cfg.RegisterServicesFromAssemblyContaining<RegisterUserCommand>());
-builder.Services.AddIdentityInfrastructure(builder.Configuration);
+builder.Services.AddSwaggerGen();
+builder.Services.AddApplication();
+builder.Services.AddInfrastructure(builder.Configuration);
 
 var app = builder.Build();
 
@@ -15,32 +28,46 @@ var app = builder.Build();
 if (app.Environment.IsDevelopment())
 {
     app.MapOpenApi();
+    app.UseSwagger();
+    app.UseSwaggerUI();
 }
 
+app.UseSerilogRequestLogging();
 app.UseHttpsRedirection();
 
-var summaries = new[]
+app.MapPost("/api/auth/register", async (RegisterUserRequest request, ISender sender) =>
 {
-    "Freezing", "Bracing", "Chilly", "Cool", "Mild", "Warm", "Balmy", "Hot", "Sweltering", "Scorching"
-};
+    var command = new RegisterUserCommand(request.Email, request.Phone, request.Password);
+    var result = await sender.Send(command);
+    if (result.IsFailure)
+    {
+        return result.ToHttpResult();
+    }
 
-app.MapGet("/weatherforecast", () =>
+    return result.ToCreatedResult($"/api/auth/users/{result.Value}");
+});
+
+app.MapPost("/api/auth/login", async (LoginRequest request, ISender sender) =>
 {
-    var forecast =  Enumerable.Range(1, 5).Select(index =>
-        new WeatherForecast
-        (
-            DateOnly.FromDateTime(DateTime.Now.AddDays(index)),
-            Random.Shared.Next(-20, 55),
-            summaries[Random.Shared.Next(summaries.Length)]
-        ))
-        .ToArray();
-    return forecast;
-})
-.WithName("GetWeatherForecast");
+    var command = new LoginCommand(request.Email, request.Password);
+    var result = await sender.Send(command);
+    return result.ToHttpResult();
+});
+
+app.MapPost("/api/auth/refresh", async (RefreshTokenRequest request, ISender sender) =>
+{
+    var command = new RefreshTokenCommand(request.Token, request.RefreshToken);
+    var result = await sender.Send(command);
+    return result.ToHttpResult();
+});
+
+app.MapPost("/api/auth/logout", async (LogoutRequest request, ISender sender) =>
+{
+    var command = new LogoutCommand(request.AccessToken);
+    var result = await sender.Send(command);
+    return result.ToHttpResult();
+});
 
 app.Run();
 
-record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
-{
-    public int TemperatureF => 32 + (int)(TemperatureC / 0.5556);
-}
+public partial class Program { }

@@ -20,12 +20,12 @@ public sealed class Password : ValueObject
     {
         if (string.IsNullOrWhiteSpace(hashedValue))
         {
-            return Result<Password>.Failure("Password hash is required.");
+            return Result<Password>.Failure(DomainErrors.Password.HashRequired);
         }
 
         if (hashedValue.Length < 16)
         {
-            return Result<Password>.Failure("Password hash is invalid.");
+            return Result<Password>.Failure(DomainErrors.Password.HashInvalid);
         }
 
         return Result<Password>.Success(new Password(hashedValue.Trim()));

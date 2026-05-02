@@ -1,48 +1,18 @@
-using Identity.Application.Abstractions;
+using Identity.Application.Common.Interfaces;
+using Identity.Domain;
 using MediatR;
 using Shared.Kernel;
 
 namespace Identity.Application.Features.Logout;
 
-public sealed class LogoutCommandHandler(IIdentityDbContext dbContext, IBitcoinCache bitcoinCache, ITokenService tokenService)
+public sealed class LogoutCommandHandler(IIdentityDbContext dbContext, IBlacklistCache blacklistCache, ITokenService tokenService)
     : IRequestHandler<LogoutCommand, Result>
 {
     public async Task<Result> Handle(LogoutCommand request, CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(request.AccessToken))
         {
-            return Result.Failure("Access token is required.");
-        }
-
-        if (string.IsNullOrWhiteSpace(request.RefreshToken))
-        {
-            return Result.Failure("Refresh token is required.");
-        }
-
-        var userResult = await dbContext.GetUserByRefreshTokenAsync(request.RefreshToken, cancellationToken);
-        if (userResult.IsFailure)
-        {
-            return Result.Failure(userResult.Error);
-        }
-
-        if (userResult.Value is null)
-        {
-            return Result.Failure("Refresh token is invalid.");
-        }
-
-        var user = userResult.Value;
-        var refreshToken = user.RefreshTokens.FirstOrDefault(x =>
-            x.Token.Equals(request.RefreshToken, StringComparison.Ordinal));
-
-        if (refreshToken is null)
-        {
-            return Result.Failure("Refresh token is invalid.");
-        }
-
-        var revokeResult = refreshToken.Revoke();
-        if (revokeResult.IsFailure)
-        {
-            return Result.Failure(revokeResult.Error);
+            return Result.Failure(DomainErrors.Token.AccessTokenRequired);
         }
 
         var accessTokenExpiryResult = tokenService.GetAccessTokenExpiryUtc(request.AccessToken);
@@ -63,7 +33,7 @@ public sealed class LogoutCommandHandler(IIdentityDbContext dbContext, IBitcoinC
             blacklistTtl = TimeSpan.FromSeconds(1);
         }
 
-        var blacklistResult = await bitcoinCache.BlacklistToken(
+        var blacklistResult = await blacklistCache.RevokeToken(
             accessTokenJtiResult.Value,
             blacklistTtl,
             cancellationToken);
@@ -71,6 +41,33 @@ public sealed class LogoutCommandHandler(IIdentityDbContext dbContext, IBitcoinC
         if (blacklistResult.IsFailure)
         {
             return Result.Failure(blacklistResult.Error);
+        }
+
+        var accessTokenEmailResult = tokenService.GetAccessTokenEmail(request.AccessToken);
+        if (accessTokenEmailResult.IsFailure)
+        {
+            return Result.Failure(accessTokenEmailResult.Error);
+        }
+
+        var userResult = await dbContext.GetUserByEmailAsync(accessTokenEmailResult.Value, cancellationToken);
+        if (userResult.IsFailure)
+        {
+            return Result.Failure(userResult.Error);
+        }
+
+        if (userResult.Value is null)
+        {
+            return Result.Failure(DomainErrors.User.NotFoundForToken);
+        }
+
+        var user = userResult.Value;
+        foreach (var refreshToken in user.RefreshTokens.Where(x => !x.IsRevoked))
+        {
+            var revokeResult = refreshToken.Revoke();
+            if (revokeResult.IsFailure)
+            {
+                return Result.Failure(revokeResult.Error);
+            }
         }
 
         var updateResult = await dbContext.UpdateUserAsync(user, cancellationToken);

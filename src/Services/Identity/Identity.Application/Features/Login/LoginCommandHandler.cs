@@ -1,5 +1,6 @@
-using Identity.Application.Abstractions;
+using Identity.Application.Common.Interfaces;
 using Identity.Application.Contracts;
+using Identity.Domain;
 using MediatR;
 using Shared.Kernel;
 
@@ -18,7 +19,7 @@ public sealed class LoginCommandHandler(IIdentityDbContext dbContext, IPasswordH
 
         if (userResult.Value is null)
         {
-            return Result<AuthTokens>.Failure("Invalid email or password.");
+            return Result<AuthTokens>.Failure(DomainErrors.User.InvalidCredentials);
         }
 
         var user = userResult.Value;
@@ -31,7 +32,7 @@ public sealed class LoginCommandHandler(IIdentityDbContext dbContext, IPasswordH
 
         if (!verifyPasswordResult.Value)
         {
-            return Result<AuthTokens>.Failure("Invalid email or password.");
+            return Result<AuthTokens>.Failure(DomainErrors.User.InvalidCredentials);
         }
 
         var loggedInResult = user.MarkLoggedIn();
